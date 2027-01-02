@@ -3,8 +3,8 @@ import { wrapDelta, clamp } from './math.js';
 import { fovOf } from './look.js';
 const D = Math.PI / 180;
 const VIEWS = {
-  driver: { eye: [-0.37, 1.15, 0.13], pitch: -0.07, fov: 72, head: 1 },
-  close: { eye: [-0.37, 1.14, 0.06], pitch: -0.07, fov: 69, head: 0.8 },
+  driver: { eye: [-0.37, 1.13, 0.13], pitch: -0.07, fov: 72, head: 1 },
+  close: { eye: [-0.37, 1.12, 0.06], pitch: -0.07, fov: 69, head: 0.8 },
   bonnet: { eye: [0, 1.14, -1.16], pitch: -0.07, fov: 74, head: 0.35 },
 };
 export const ORDER = ['close', 'driver', 'bonnet'], FIRST = VIEWS[ORDER[0]]; // the first one is where everybody starts

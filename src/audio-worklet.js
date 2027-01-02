@@ -14,7 +14,7 @@ export const MIX = {
   master: 1,
   model: 0.32,         // tone of the gas model that stays under the recorded engine
   recBay: 2.6, recExhaust: 0.8, // recorded engine against the model it replaces
-  engine: 1.6, exhaust: 1, intake: 1, mounts: 1, knock: 1, flow: 1, mech: 1, flap: 1, turbo: 1, whistle: 1, bov: 1, burble: 1, pops: 1, crack: 1, shift: 1, starter: 1,
+  engine: 1.25, exhaust: 1, intake: 1, mounts: 1, knock: 1, flow: 1, mech: 1, flap: 1, turbo: 1, whistle: 1, bov: 1, burble: 1, pops: 1, crack: 1, shift: 1, starter: 1,
   road: 1, roadRec: 1, hiss: 1, wetHiss: 1, scrub: 1, growl: 1, squeal: 1, howl: 1, spray: 1, splash: 1, gravel: 1, paint: 1,
   wind: 1, rain: 1, ticks: 1, wiper: 1, storm: 1, gust: 1, thunder: 1, body: 1, abs: 1, scrape: 1, crash: 1,
   duckEngine: 0.30,    // how far the engine steps back (0..1) while the tyres slide
