@@ -42,8 +42,6 @@ Open http://localhost:8080. Opening `index.html` as a file doesn't work, because
 | M | Map |
 | Esc | Pause |
 
-Xbox and PlayStation pads work too: left stick steers, RT / R2 gas, LT / L2 brake, A / Cross or RB handbrake, Y / Triangle view, View / Share map, Menu / Options pause, right stick looks around.
-
 ## Technologies
 
 | Part | Made with |

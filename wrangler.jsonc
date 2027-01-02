@@ -10,7 +10,8 @@
 		"binding": "ASSETS",
 		"run_worker_first": true
 	},
-	// The licensed engine recording comes from a private R2 bucket, bound as SOUND once the bucket exists; without it the engine is synthetic
+	// The licensed engine recording (m4.mp3, m4.json), private and not in the repository; without it the engine is synthetic
+	"kv_namespaces": [{ "binding": "SOUND", "id": "e1f839fd769c440da614e62afccb7e9c" }],
 	// The global records, made by the first deploy as well
 	"durable_objects": { "bindings": [{ "name": "LAPS", "class_name": "Laps" }] },
 	"migrations": [{ "tag": "laps-1", "new_sqlite_classes": ["Laps"] }]

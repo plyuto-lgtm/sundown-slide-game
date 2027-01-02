@@ -31,7 +31,6 @@
 // abs    anti-lock on the footbrake;   tc  the gas foot never spins the rear wheels more than they can take
 // Off means zero. What stays is no aid: keys are switches, so hands and feet move at human speed and the arrow's full angle shrinks with the car's own
 // speed; a wheel let go runs back with the caster of the front tyres, as in any car. None of that knows the road. car.aid shows what is given right now.
-// input          {left,right,up,down,hand} switches; optional steer -1..1, gas 0..1, brake 0..1 (a pad) scale what the switches ask for. Without them nothing differs
 // car.rain       0..1 cloudburst (game.wx.rain), set from outside, 0 if nobody does: less grip, deeper water
 import { snowAt, LAP } from './regions.js';
 
@@ -391,9 +390,6 @@ export class Car {
     const T = this.T, w = this.w, f = this.fr, up = !!k.up, down = !!k.down, fwd = this.dir > 0, S = this.inS, V = this.inV, D = this.inD, N = this.inG, aid = this.aid; // N: no slides
     const fS = this.fuS, mind = lerp(T.lightCare, 1, fS);
     const u = (k.left ? 1 : 0) - (k.right ? 1 : 0), gas = fwd ? up : down, stop = fwd ? down : up;
-    // analog: how far the stick and the pedals are, 0..1; 1 for a key
-    const stick = typeof k.steer === 'number', m = u && stick ? Math.min(1, Math.abs(k.steer)) : 1, ga = fwd ? k.gas : k.brake, ba = fwd ? k.brake : k.gas;
-    const gm = gas && typeof ga === 'number' ? clamp(ga, 0, 1) : 1, bm = stop && typeof ba === 'number' ? clamp(ba, 0, 1) : 1;
     const beta = spd > 1 ? Math.atan2(-vl, vf) : 0, ab = Math.abs(beta);   // + = nose left of travel
     const fast = smooth(14, 40, spd), dr = this.dr, sg = this.ds;
     const on = clamp((w[0].fz + w[1].fz + w[2].fz + w[3].fz) / (M * G), 0, 1), face = smooth(2.2, 1.5, ab) * on; // helps end when airborne or going backwards
@@ -407,8 +403,7 @@ export class Car {
     const us = this.us, au = Math.abs(us), raw = S < 1 ? Math.min(T.lock, Math.atan(WB * T.rawG / Math.max(spd * spd, 1)) + T.rawSlip) : 1; // raw: what the full key means without help, rad at the wheels
     let rate = u === 0 ? lerp(T.lightOff, T.steerOff, fS) : u * us < 0 ? lerp(T.lightCounter, T.steerCounter, fS) : au < lerp(T.steerKnee, T.gripKnee, N) ? lerp(T.steerOn, T.steerOnFast, fast) : lerp(T.steerHold, T.steerHoldFast, fast);
     if (S < 1) rate = lerp(u === 0 ? T.steerOff : u * us < 0 ? T.rawCounter : au < T.rawKnee ? lerp(T.rawOn, T.rawOnFast, fast) : T.rawHold, rate, S);
-    if (stick && u && u * us >= 0) rate = au > m ? lerp(T.lightOff, T.steerOff, fS) : lerp(T.rawOn, lerp(T.steerOn, T.steerOnFast, fast), S); // a stick moves like a hand already: no slow second half
-    const ut = u * m; this.us = us < ut ? Math.min(ut, us + rate * H) : Math.max(ut, us - rate * H);
+    this.us = us < u ? Math.min(u, us + rate * H) : Math.max(u, us - rate * H);
 
     // sideways acceleration available here
     const muF = 0.5 * (lerp(w[0].mu, T.hydroMu, w[0].hy) + lerp(w[1].mu, T.hydroMu, w[1].hy)), muR = 0.5 * (lerp(w[2].mu, T.hydroMu, w[2].hy) + lerp(w[3].mu, T.hydroMu, w[3].hy));
@@ -419,7 +414,7 @@ export class Car {
     if (fwd && vf > 3 && S > 0) {
       const kr = f.ka / Math.max(0.3, 1 + f.ka * f.d), ang = this.off;     // + = travelling to the left of the road's direction
       help = lerp(T.lightRoad, 1, fS) * clamp(lerp(T.roadHelp, T.gripRoad, N) * kr * v2, -0.62 * full, 0.62 * full) * smooth(0.5, 0.2, Math.abs(ang)) * (kr * this.us < 0 ? 1 - 0.8 * Math.abs(this.us) : 1);
-      if (u === 0 || m < 1) help -= (u ? 1 - m : 1) * lerp(T.lightAlign, 1, fS) * clamp(lerp(T.roadAlign, T.gripAlign, N) * ang * spd, -lerp(T.pull, T.gripPull, N), lerp(T.pull, T.gripPull, N)) * smooth(0.45, 0.25, Math.abs(ang)) * smooth(0.5, 0, Math.abs(this.us));
+      if (u === 0) help -= lerp(T.lightAlign, 1, fS) * clamp(lerp(T.roadAlign, T.gripAlign, N) * ang * spd, -lerp(T.pull, T.gripPull, N), lerp(T.pull, T.gripPull, N)) * smooth(0.45, 0.25, Math.abs(ang)) * smooth(0.5, 0, Math.abs(this.us));
       help *= smooth(3, 8, spd) * (1 - dr);
     }
     const kRoad = Math.max(Math.abs(f.k), Math.abs(f.ka)), kLim = lerp(lerp(0.055, T.gripLock, N) + 1.5 * kRoad, 0.2, Math.max(smooth(3.5, 1.5, spd), smooth(0.5, 0.9, Math.abs(this.off)))); // full lock only for turning round
@@ -427,16 +422,16 @@ export class Car {
     this.auth += (lerp(T.steerStraight, 1, need) - this.auth) * H * 7;
     const fullA = Math.min(full * this.auth, kLim * v2), ayT = clamp(help, -fullA, fullA) * (1 - Math.abs(this.us)) + this.us * fullA;
     let kT = clamp(ayT / v2, -kLim, kLim);
-    const care = S > 0 && T.care > 0 && fwd && spd > 1.5 && Math.abs(this.off) < 1.3; if (care) { if (this.n % 4 === 0 || this.kHi === 1) this.edge(kLim, aMax, spd, v2, ab); const q = T.care * (u ? m < 1 ? lerp(0.6, 1, m) : 1 : 0.6) * mind; kT += q * (Math.max(this.kLo, Math.min(this.kHi, kT)) - kT); }
+    const care = S > 0 && T.care > 0 && fwd && spd > 1.5 && Math.abs(this.off) < 1.3; if (care) { if (this.n % 4 === 0 || this.kHi === 1) this.edge(kLim, aMax, spd, v2, ab); const q = T.care * (u ? 1 : 0.6) * mind; kT += q * (Math.max(this.kLo, Math.min(this.kHi, kT)) - kT); }
     const ayG = kT * v2; aid.path = S > 0 && fwd ? S * (kT - this.us * full / v2) : 0;
 
     // ---- drift state: sg side (+ = nose left), bt wanted angle, dr 0..1 how much the slide is in charge
     const kHere = f.k, kAhead = f.kb, r = this.wy;
     const tame = this.aids.drift >= 2; if (this.drift && (tame || !(this.aids.drift ?? true))) { this.drift = false; this.btv = 0; }
-    if (this.drift) this.slideKeys(H, u, gas || !stop && this.offT < T.liftGrace, stop, k.hand, spd, ab, beta, kHere, kAhead, m);
+    if (this.drift) this.slideKeys(H, u, gas || !stop && this.offT < T.liftGrace, stop, k.hand, spd, ab, beta, kHere, kAhead);
     else if (fwd && spd > 6.5 && ab < 1.3 && D === 1 && !tame) {
       let s = 0, a0 = 0;
-      const bendU = u !== 0 && m >= 0.5 /* a stick hardly moved asks for no slide */ && Math.max(u * kHere, u * f.ka) > 1 / 150;
+      const bendU = u !== 0 && Math.max(u * kHere, u * f.ka) > 1 / 150;
       if (k.hand) { this.handT += H; s = u || (ab > 0.1 ? Math.sign(beta) : this.handT < 0.12 ? 0 : Math.abs(kAhead) > 1 / 250 ? Math.sign(kAhead) : Math.abs(r) > 0.18 ? Math.sign(r) : 0); a0 = T.angleStart; } // no arrow yet: wait a moment for it, then the road decides
       else if (gas && bendU && u * r > 0 && S === 1) { const own = this.fuS === 1; /* the light car slides when it is told to: Space or a flick */
         if (own && this.gasT < 0.4 && this.offT > 0.09 && this.offT < 0.45 && !this.offBrake && this.keyT > this.offT + 0.45 && u * this.fl2 > 0.62 * aMax && spd < 24) { s = u; a0 = 0.16; }         // kick on the gas
@@ -514,7 +509,7 @@ export class Car {
       else if (!fwd && up && !down) { if ((this.stopT += H) > 0.08) { this.dir = 1; this.stopT = 0; this.gear = this.shTo = 1; this.cl = 0; this.shT = -1; } }
       else this.stopT = 0;
     } else this.stopT = 0;
-    this.dem += ((gas ? gm : 0) - this.dem) * H * (gas ? 1.6 : 0.9);
+    this.dem += ((gas ? 1 : 0) - this.dem) * H * (gas ? 1.6 : 0.9);
 
     // ---- right foot: a quick ramp under a ceiling of what the rear tyres can take
     const sr = Math.max(w[2].sr, w[3].sr) * this.dir, use = Math.min(1, Math.abs(this.fl2) / Math.max(aMax, 1));
@@ -530,21 +525,21 @@ export class Car {
     this.trim = foot > 0 ? clamp(this.trim + e * 4 * H, -0.45, 0.45) : 0;
     let top = clamp(take * lerp(Math.sqrt(1 - 0.85 * use * use), Math.sin(aD) * 0.9, dr) * (1 + this.trim + e * lerp(0.9, 0.7, dr)), 0.05, 1); if (foot < 1) top = foot > 0 ? lerp(1, top, foot) : 1;
     this.cap += (top * (1 - 0.85 * this.net * (1 - 0.6 * dr)) - this.cap) * H * 30; if (foot === 0 && this.net === 0 && this.cap > 0.999) this.cap = 1;
-    let tT = gas && !stop ? gm : 0;
+    let tT = gas && !stop ? 1 : 0;
     if (!fwd) tT *= 0.6 * (1 - smooth(7, 10, spd));
     if (this.crashed) tT = 0;
     if (spd > T.vMax - 2) tT = Math.min(tT, clamp((T.vMax - spd) * 0.5, 0, 1)); // speed limiter
-    const tc = this.inT, gasOn = tc < 1 && this.thr > T.rawGasKnee && typeof ga !== 'number' ? lerp(T.rawGas, T.throttleOn, Math.max(tc, dr)) : T.throttleOn;
+    const tc = this.inT, gasOn = tc < 1 && this.thr > T.rawGasKnee ? lerp(T.rawGas, T.throttleOn, Math.max(tc, dr)) : T.throttleOn;
     this.thr = this.thr < tT ? Math.min(tT, this.thr + gasOn * H) : Math.max(tT, this.thr - (tc < 1 ? lerp(T.rawGasOff, T.throttleOff, tc) : T.throttleOff) * lerp(1, T.liftSlide, dr) * H);
     if (gas && this.thr > this.cap) this.thr = Math.max(this.cap, this.thr - 16 * H);
     aid.gas = gas ? Math.max(0, tT - this.cap) : 0;
 
     // ---- left foot: firm at once, eases when the tyres are also asked to turn
-    aid.brake = stop ? lerp(lerp(0.5, T.trailMax, S * (1 - fS)), T.trailAbs, this.inA) * Math.min(1, au * 1.1) * smooth(5, 12, spd) * smooth(0.25, 0.8, use) * Math.max(V, T.trail * S * (1 - fS)) : 0; let bT = stop ? (1 - aid.brake) * bm : 0;
+    aid.brake = stop ? lerp(lerp(0.5, T.trailMax, S * (1 - fS)), T.trailAbs, this.inA) * Math.min(1, au * 1.1) * smooth(5, 12, spd) * smooth(0.25, 0.8, use) * Math.max(V, T.trail * S * (1 - fS)) : 0; let bT = stop ? 1 - aid.brake : 0;
     if (stop) bT *= lerp(0.24, 1, smooth(0.4, 2.6, spd));    // the last metre: the foot comes up, no jerk when it stands
     if (!gas && !stop && spd < 0.35) bT = 0.45;              // auto hold
     if (this.crashed) bT = Math.max(bT, 0.5);
-    this.brk = this.brk < bT ? Math.min(bT, this.brk + (this.inA < 1 && this.brk > T.rawBrakeKnee && typeof ba !== 'number' ? lerp(T.rawBrake, T.brakeOn, this.inA) : T.brakeOn) * H) : Math.max(bT, this.brk - T.brakeOff * H);
+    this.brk = this.brk < bT ? Math.min(bT, this.brk + (this.inA < 1 && this.brk > T.rawBrakeKnee ? lerp(T.rawBrake, T.brakeOn, this.inA) : T.brakeOn) * H) : Math.max(bT, this.brk - T.brakeOff * H);
     this.hnd = clamp(this.hnd + (k.hand ? 14 : -10) * H, 0, 1);
     this.beta = beta;
     return ab;
@@ -559,25 +554,19 @@ export class Car {
   }
 
   // what the keys do to the drift angle while the car slides
-  slideKeys(H, u, gas, stop, hand, spd, ab, beta, kHere, kAhead, m = 1) {
+  slideKeys(H, u, gas, stop, hand, spd, ab, beta, kHere, kAhead) {
     const T = this.T, b0 = this.bt; this.driftT += H;
     if (hand && u && u !== this.ds && this.ds * beta < 0.30 && this.driftT < 0.6) { this.ds = u; this.bt = Math.max(0.30, u * beta); this.driftT = 0; } // Space first, the arrow a moment later: the arrow chooses the side
     const sg = this.ds, into = u * sg, bend = lerp(Math.max(sg * kHere, sg * kAhead), sg * kAhead, T.lookOut);
     if (hand) this.big = 1; else if (into > 0 && gas) this.big = Math.min(1, this.big + 0.5 * H);
     const open = smooth(1 / 300, 1 / 120, bend);             // 0 where the bend ends: the car wants to straighten
     let to, up, dn; if (into >= 0) this.swap *= 1 - 8 * H;
-    this.ins = hand && into > 0 && m > 0.8 && ab > 0.2 && this.driftT > T.insist ? Math.min(1, this.ins + H * 3) : Math.max(0, this.ins - H * 2);
+    this.ins = hand && into > 0 && ab > 0.2 && this.driftT > T.insist ? Math.min(1, this.ins + H * 3) : Math.max(0, this.ins - H * 2);
     if (hand) { to = into < 0 ? 0.25 : lerp(T.angleHand, 2.6, this.ins); up = lerp(1.3, 3, this.ins); dn = into < 0 ? 0.8 : 0; }
     else if (stop) { to = 0.05; up = 0; dn = 1.3; }
     else if (into > 0) { to = gas ? lerp(0.30, T.angleKey, open) * lerp(0.45, 1, this.big) : 0.22; up = 0.9; dn = gas ? 0.7 : 0.6; }
     else if (into < 0) { const swap = -sg * kAhead > 1 / 200 ? 1 : 0; this.swap += (swap - this.swap) * H * 10; to = gas && !swap ? Math.min(T.angleTap * open * smooth(0.65, 0.35, this.oppT), Math.max(0, sg * beta)) : 0; up = 0; dn = T.counterRate * lerp(lerp(0.35, 0.8, swap), 1, smooth(0.1, 0.55, this.oppT)); } // a tap trims the angle, holding the key ends the slide; into a bend the other way it swings over at once
     else { to = gas ? T.angleFree * open * smooth(0.3, 0.8, this.big) * smooth(0.08, 0.22, sg * beta) : 0; up = 0.7; dn = gas ? lerp(0.9, 0.35, open) : 1.0; } // gas alone keeps a slide, it does not start one again
-    if (m < 1 && into && !stop) { // a stick part of the way: between no arrow and the whole one
-      let n;
-      if (hand) n = [lerp(T.angleHand, 2.6, this.ins), lerp(1.3, 3, this.ins), 0];
-      else { const t = gas ? T.angleFree * open * smooth(0.3, 0.8, this.big) * smooth(0.08, 0.22, sg * beta) : 0; n = [t, 0.7, gas ? lerp(0.9, 0.35, open) : 1.0]; }
-      to = lerp(n[0], to, m); up = lerp(n[1], up, m); dn = lerp(n[2], dn, m);
-    }
     if (this.driftT < 0.45 && !hand && into >= 0 && gas) dn = 0;      // give the start of a slide a moment to develop
     // The angle has to suit the road: a slow car, or one on a straight, that hangs its tail out drives itself into the inside of the bend.
     const inn = -sg * this.fr.d + T.innLead * sg * this.off * spd, ny = Math.max(sg * kHere, sg * kAhead, 0) * spd * spd / (G * 0.6); // how far inside it will be; how much of the grip the bend needs
@@ -586,7 +575,7 @@ export class Car {
     let b = this.bt; b = b < to ? Math.min(to, b + up * H) : Math.max(to, b - dn * H);
     b = Math.min(b, lerp(T.angleHand * smooth(3, 8, spd), 2.6, this.ins), sg * beta > 0 ? ab + 0.35 + 0.3 * this.ins : 0.45); // never far ahead of the car
     this.bt = b; this.btv += ((b - b0) / H - this.btv) * H * 25;
-    this.oppT = into < 0 ? this.oppT + H * m : 0;
+    this.oppT = into < 0 ? this.oppT + H : 0;
     if (b < 0.05 && ab < 0.16 && !hand) {
       if (into < 0 && gas && spd > 8 && -sg * kAhead > 1 / 170) { this.ds = -sg; this.bt = Math.max(0.05, -sg * beta); this.driftT = 0; } // left-right transition
       else { this.drift = false; this.btv = 0; }

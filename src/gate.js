@@ -30,7 +30,7 @@ function check() { const why = decide(facts()); if (why === (el?.dataset.why || 
   if (!why && !started) go(); if (started) tell?.(!!why); }
 export const watch = f => { tell = f; if (el) f(true); }; // f(true) when the screen comes over the running game, f(false) when it goes
 // asked for side by side as soon as the door is open; the order is the order of need
-const CODE = 'main load pad sizes ui loading run records regions road physics camera terrain trees props roadsurface particles crest sky gi probe look weather nav map cockpit-dials cockpit glass post audio'.split(' ').map(n => `src/${n}.js`), BIG = ['assets/geo/route.js', 'assets/veg/plants.js'];
+const CODE = 'main load sizes ui loading run records regions road physics camera terrain trees props roadsurface particles crest sky gi probe look weather nav map cockpit-dials cockpit glass post audio'.split(' ').map(n => `src/${n}.js`), BIG = ['assets/geo/route.js', 'assets/veg/plants.js'];
 function go() { started = true; const ask = (rel, href, as) => { const l = D.createElement('link'); l.rel = rel; if (as) l.as = as; l.href = href; D.head.append(l); };
   if (!O.manual) ask('preload', POSTER, 'image'); for (const f of [...CODE, ...BIG]) ask('modulepreload', new URL('../' + f, import.meta.url).href); import('./boot.js'); }
 

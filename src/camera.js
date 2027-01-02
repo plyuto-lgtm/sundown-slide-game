@@ -30,8 +30,6 @@ export class Camera {
     cv.addEventListener('pointerdown', e => { if (e.button) return; o.hold = true; px = e.clientX; py = e.clientY; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; });
     cv.addEventListener('pointermove', e => { if (!o.hold) return; const k = this.hfov / Math.max(cv.clientWidth, 1) * 1.15; o.tx = clamp(o.tx + (e.clientX - px) * k, -TURN, TURN); o.ty = clamp(o.ty + (e.clientY - py) * k, -TURN, TURN); px = e.clientX; py = e.clientY; });
     const end = () => { o.hold = false; cv.style.cursor = 'grab'; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('dblclick', () => { o.tx = o.ty = 0; }); }
-  /* the right stick of a pad: x, y -1..1, held where it points; let go, the eye comes back */
-  peek(x, y) { const o = this.free; if (x || y) { o.hold = o.pad = true; o.tx = -x * TURN; o.ty = -y * TURN; } else if (o.pad) { o.hold = o.pad = false; o.tx = o.ty = 0; } }
   next() { this.setView(ORDER[(ORDER.indexOf(this.view) + 1) % ORDER.length]); }
   setView(v, now) { if (!VIEWS[v]) return; const jump = now || v === 'bonnet' || this.view === 'bonnet'; this.view = v; if (jump) { VIEWS[v].eye.forEach((e, i) => this.base[i].set(e)); this.bp.set(VIEWS[v].pitch); this.bf.set(VIEWS[v].fov); } }
   update(dt, game) { const S = game.state, V = VIEWS[this.view], h = V.head * this.still; if (!S || this.lock) return; this.t += dt; const t = this.t; const first = this.vy0 === undefined;

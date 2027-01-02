@@ -61,10 +61,6 @@
 #ui kbd{font:500 .86em/1 inherit;font-family:inherit;display:grid;place-items:center;min-width:2.25em;height:2.25em;padding:0 .6em;border:1px solid rgba(255,246,236,.42);border-radius:.42em}
 #ui kbd.space{width:8.4em}
 #ui .keys small{opacity:.78}
-#ui[data-pad] .keys:not(.pad),#ui:not([data-pad]) .keys.pad{display:none}
-#ui kbd.round{border-radius:50%;padding:0;width:2.25em}
-#ui .keys .pedals{display:flex;gap:.28em}
-#ui kbd svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
 
 #ui dl{display:grid}
 #ui dl div{display:flex;align-items:baseline;gap:1.4em;padding:.36em 0}

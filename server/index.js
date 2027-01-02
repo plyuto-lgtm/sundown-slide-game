@@ -17,7 +17,8 @@ const file = async (request, env) => {
 	return new Response(response.body, { status: 404, headers });
 };
 
-// The licensed engine recording is not in this repository: it lies in a private R2 bucket and is given only to the game's own page.
+// The engine recording is licensed for use in this game, not for passing on as sound files. So it is not in this repository: it lies in a
+// private KV store and is given only to the game's own page.
 // A browser says who is asking in Sec-Fetch-*, an older one only in Referer; an address typed in, a link or another site gets 403.
 const SOUNDS = new Map([
 	[`${GAME}/sound/m4.mp3`, ['m4.mp3', 'audio/mpeg']],
@@ -33,15 +34,11 @@ const ownPage = ({ headers, url }) => {
 const no = (status, headers) => new Response(null, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 
 const sound = async (request, env, [key, type]) => {
-	const head = request.method === 'HEAD';
-	if (!head && request.method !== 'GET') return no(405, { Allow: 'GET, HEAD' });
+	if (request.method !== 'GET') return no(405, { Allow: 'GET' });
 	if (!ownPage(request)) return no(403);
-	const object = await (head ? env.SOUND?.head(key) : env.SOUND?.get(key));
-	if (!object) return no(404);
-	const headers = { ETag: object.httpEtag, 'Cache-Control': 'private, max-age=86400', 'X-Robots-Tag': 'noindex' };
-	// Cloudflare may mark the tag as weak (W/"…") when it compresses, so it is looked for inside
-	if (request.headers.get('If-None-Match')?.includes(object.httpEtag)) return new Response(null, { status: 304, headers });
-	return new Response(head ? null : object.body, { headers: { ...headers, 'Content-Type': type, 'Content-Length': String(object.size) } });
+	const body = await env.SOUND?.get(key, { type: 'stream', cacheTtl: 86400 });
+	if (!body) return no(404);
+	return new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': 'private, max-age=604800', 'X-Robots-Tag': 'noindex' } });
 };
 
 export default {

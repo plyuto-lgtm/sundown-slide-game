@@ -37,12 +37,6 @@ const PAGES = {
   finish: ['Finish', [['restart', 'Drive again'], ['on', 'Keep driving']]] };
 const LEAD = ['start', 'pause', 'name', 'finish'], VALUE = ['sound', 'quality', 'aa', 'lens', 'view', 'mode', 'aid'];
 const keycap = (caps, name) => `<div>${caps}<small>${name}</small></div>`;
-// the same strip once a pad is in use: its own buttons instead of the keys
-const mark = d => `<svg viewBox="0 0 16 16"><path d="${d}"/></svg>`, kcap = (t, round) => `<kbd${round ? ' class="round"' : ''}>${t}</kbd>`;
-const GLYPHS = {
-  xbox: { l: 'LT', r: 'RT', hand: 'A', view: 'Y', map: mark('M3 3h7v7H3zM6 6h7v7H6z'), pause: mark('M3 4.5h10M3 8h10M3 11.5h10') },
-  ps: { l: 'L2', r: 'R2', hand: mark('M4 4l8 8M12 4l-8 8'), view: mark('M8 3l5.5 9.5h-11z'), map: mark('M8 2.5v3M4 4l1.5 2.5M12 4l-1.5 2.5M5 10h6v3.5H5z'), pause: mark('M3 4.5h10M3 8h10M3 11.5h10') } };
-const padKeys = kind => { const G = GLYPHS[kind]; return keycap(`<b>${kcap('L', true)}<span class="pedals">${kcap(G.l)}${kcap(G.r)}</span></b>`, 'Drive') + keycap(kcap(G.hand, true), 'Handbrake') + keycap(kcap(G.view, true), 'View') + keycap(kcap(G.map, true), 'Map') + keycap(kcap(G.pause, true), 'Pause'); };
 const AA = ['auto', 'off', '1x', '2x', '4x'], LENS = ['straight', 'wide', 'fisheye'], QUALITY = ['auto', 'low', 'medium', 'high'];
 const HTML = `
 <div class="veil" aria-hidden="true"></div>
@@ -66,7 +60,6 @@ const HTML = `
   <table class="laps" aria-label="Records"></table>
 ${Object.entries(PAGES).map(([p, [, rows]]) => `  <div class="rows ${p}">${rows.map(([a, t, k], i) => `<button data-a="${a}"${k ? ` data-k="${k}"` : ''}${p === 'map' ? ' data-solid' : ''}${i || !LEAD.includes(p) ? '' : ' class="lead"'}><em>${t}</em>${VALUE.includes(a) || a === 'aids' ? '<span></span>' : ''}</button>`).join('')}</div>`).join('\n')}
   <div class="keys" role="img" aria-label="Arrow keys or W, A, S, D drive, Space is the handbrake, C changes the view, M shows the map, Escape pauses">${keycap('<b><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></span></b>', 'Drive')}${keycap('<kbd class="space">Space</kbd>', 'Handbrake')}${keycap('<kbd>C</kbd>', 'View')}${keycap('<kbd>M</kbd>', 'Map')}${keycap('<kbd>Esc</kbd>', 'Pause')}</div>
-  <div class="keys pad" role="img"></div>
   <dl class="facts"></dl>
 </div>`;
 
@@ -108,7 +101,7 @@ export class UI {
   /* ---- input ---- */
   #events() {
     const g = this.game;
-    addEventListener('keydown', e => { if (e.isTrusted && !e.metaKey && !e.ctrlKey) this.game.pad?.keys(); const old = this.down.has(e.code); this.down.add(e.code); this.#key(e, old || e.repeat); }, true);
+    addEventListener('keydown', e => { const old = this.down.has(e.code); this.down.add(e.code); this.#key(e, old || e.repeat); }, true);
     addEventListener('keyup', e => { this.down.delete(e.code); this.stale.delete(e.code); if (e.target === this.el.name) e.stopImmediatePropagation(); /* a space in the name does not let go of the handbrake */ if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); }, true); addEventListener('blur', () => { this.down.clear(); this.stale.clear(); });
     addEventListener('pointerdown', e => { window.focus(); if (!e.target.closest?.('button,.who')) { if (this.open_) e.preventDefault(); else g.canvas?.focus({ preventScroll: true }); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.#persist(); this.pause(); } });
@@ -134,35 +127,15 @@ export class UI {
     if (this.page === 'name' && this.open_ && e.isTrusted && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.length === 1 && e.code !== 'Space') this.el.name.focus({ preventScroll: true }); // a letter always goes into the name
     if (document.activeElement === this.el.name && e.isTrusted && !this.#write(e)) return;
     if (!e.isTrusted || e.metaKey || e.ctrlKey || e.altKey) return;
-    const c = WASD[e.code] || e.code; if (c.startsWith('Arrow') || c === 'Space') e.preventDefault(); if (!this.ready_) return;
-    this.#nav(c, repeat, e);
-  }
-  /* ---- what the pad asks of the menu (pad.js) ---- */
-  get state() { return this.root.dataset.state; }
-  get driving() { return this.state === 'drive' && !this.open_; }
-  device(kind) {
-    if (!kind) return void delete this.root.dataset.pad;
-    this.root.dataset.pad = kind; const e = this.root.querySelector('.keys.pad'); e.innerHTML = padKeys(kind);
-    e.setAttribute('aria-label', 'Left stick steers, the triggers are gas and brake');
-  }
-  drive() { if (this.ready_ && this.open_ && this.page === 'start') this.#go(); }
-  press(c) {
-    if (!this.ready_) return;
-    if (c === 'Resume') return void (this.open_ && this.state === 'drive' && performance.now() >= this.deaf && this.resume());
-    if (!this.open_ && c === 'KeyC') return this.game.emit('code', c);
-    this.#nav(c, false);
-  }
-  /* c: a key by its meaning; e: the keydown, absent for a pad, whose arrows are no pedals */
-  #nav(c, repeat, e) {
-    const state = this.root.dataset.state;
+    const c = WASD[e.code] || e.code, state = this.root.dataset.state; if (c.startsWith('Arrow') || c === 'Space') e.preventDefault(); if (!this.ready_) return;
     if (!this.open_ && c === 'Escape' && this.#unpick()) return;
     if (!this.open_) { if (!repeat) { if (c === 'Escape' || c === 'KeyP') this.pause(); else if (c === 'KeyM') this.pause('map'); } return; }
     if (!this.el.menu.contains(document.activeElement)) this.#focus(); // the page around the game had the keyboard in between
     const btns = [...this.el.menu.querySelectorAll(this.page === 'map' ? '[data-z],.rows.map button' : `${this.page === 'name' ? '.who input,' : ''}.rows.${this.page} button`)], i = btns.indexOf(document.activeElement), a = btns[i]?.dataset.a, k = btns[i]?.dataset.k, home = this.#home();
     // on the start page the arrows are the pedals already: gas or a turn drives off at once, only down goes through the list
-    if (e && this.page === 'start' && !repeat && (c === 'ArrowLeft' || c === 'ArrowRight' || c === 'ArrowUp' && i <= 0)) return this.#go();
-    if (/^F\d/.test(c)) return; e?.stopImmediatePropagation(); e?.preventDefault(); // the menu owns the keyboard; the car never sees these
-    if (e && this.stale.has(e.code) || performance.now() < this.deaf) return; // a pedal that was down when the page opened is not a choice
+    if (this.page === 'start' && !repeat && (c === 'ArrowLeft' || c === 'ArrowRight' || c === 'ArrowUp' && i <= 0)) return this.#go();
+    if (/^F\d/.test(c)) return; e.stopImmediatePropagation(); e.preventDefault(); // the menu owns the keyboard; the car never sees these
+    if (this.stale.has(e.code) || performance.now() < this.deaf) return; // a pedal that was down when the page opened is not a choice
     const move = d => { const b = btns[(Math.max(i, 0) + d + btns.length) % btns.length]; b.focus({ preventScroll: true }); b.select?.(); };
     if (c === 'Tab') move(e.shiftKey ? -1 : 1);
     else if (c === 'ArrowUp') move(-1);
@@ -183,7 +156,7 @@ export class UI {
   #home() { return { start: 'start', finish: 'finish' }[this.root.dataset.state] || 'pause'; }
   #up() { return this.page === 'aids' ? 'set' : this.#home(); } // where Back and Esc lead
   #unpick() { const p = this.root.querySelector('.pick.open'); p?.classList.remove('open'); return !!p; } // the lists beside the frames per second
-  #free() { const I = this.game.input; for (const k in I) if (typeof I[k] === 'number') delete I[k]; else I[k] = false; }
+  #free() { const I = this.game.input; for (const k in I) I[k] = false; }
   #show(p) { this.#unpick(); this.#free(); for (const c of this.down) this.stale.add(c); this.#page(p); this.#open(true); this.#focus(); }
   #close() { const g = this.game; this.#open(false); document.activeElement?.blur?.(); g.canvas?.focus({ preventScroll: true }); g.paused = false; this.chart?.close(); }
   #page(p) {

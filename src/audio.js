@@ -75,7 +75,7 @@ export class Audio {
   async engine() {
     if (!SOUND) return;
     try {
-      const get = async f => { const r = await fetch(`${SOUND}/${f}`); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
+      const get = async f => { const r = await fetch(`${SOUND}/${f}`, { priority: 'low' } /* after everything the picture waits for */); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
       const [ix, mp3] = await Promise.all([get('m4.json').then(r => r.json()), get('m4.mp3').then(r => r.arrayBuffer())]);
       const buf = await this.decode(mp3), rec = new Float32Array(buf.getChannelData(0));
       this.node.port.postMessage({ rec, sr: buf.sampleRate, runs: ix.runs }, [rec.buffer]);

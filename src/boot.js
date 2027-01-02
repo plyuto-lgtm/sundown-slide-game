@@ -1,12 +1,11 @@
 import { Game } from './main.js';
 import { watch } from './gate.js';
 import { load } from './load.js';
-import { Pad } from './pad.js';
 const O = globalThis.LL_OPTS || {}, game = globalThis.__game = new Game(), root = document.getElementById('ui'), step = (k, v) => load.step(k, v);
 let ui = null, audio = null; load.watch(); watch(small => small && ui?.pause?.()); // the window became too small: as after Esc, under the screen that says so
 // the sound loads beside the graphics, so its recordings are decoded before the drive starts
 const sound = O.manual ? null : import('./audio.js').then(async m => { step('sound', 0); const a = new m.Audio(); await a.init(); return a; }).catch(e => { console.error('audio: ' + e.message); return null; }).finally(() => step('sound', 1));
-if (!O.manual) { try { const m = await import('./ui.js'); ui = new m.UI(root, game); game.pad = new Pad(game, ui); } catch (e) { console.info('no ui ' + e.message); } }
+if (!O.manual) { try { const m = await import('./ui.js'); ui = new m.UI(root, game); } catch (e) { console.info('no ui ' + e.message); } }
 try { game.frail = Date.now() - (+sessionStorage.lost || 0) < 36e5; } catch { } // the graphics stopped here within the last hour: a smaller picture
 try {
   await game.boot(document.getElementById('view'), step);
